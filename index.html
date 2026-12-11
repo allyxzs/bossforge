@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BossForge — Editor de inimigos e chefes para jogos</title>
+<style>
+:root{
+  --bg:#14101c; --panel:#1e1828; --panel2:#262036; --line:#3a3049;
+  --text:#f2eef8; --muted:#b3a8c9; --accent:#99293f; --accent2:#e8a34c;
+  --good:#3ddc97; --bad:#ff6b6b; --gold:#ffd23f; --blue:#2dd4ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:16px 20px;background:linear-gradient(135deg,#99293f,#5c1a2e);flex-wrap:wrap}
+header canvas{width:48px;height:48px;image-rendering:pixelated;background:#14101c;border:2px solid #ffffff33;border-radius:8px}
+header h1{margin:0;font-size:28px;letter-spacing:.5px}
+header p{margin:2px 0 0;color:#ffd9de;font-size:14px}
+header .ver{margin-left:auto;background:#ffffff22;border:1px solid #ffffff44;padding:4px 10px;border-radius:20px;font-size:13px}
+nav{display:flex;gap:8px;padding:12px 20px 0;flex-wrap:wrap}
+nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 18px;font-size:15px;cursor:pointer}
+nav button.active{background:var(--accent);border-color:var(--accent);font-weight:700}
+main{padding:16px 20px 40px;max-width:1180px;margin:0 auto}
+.tab{display:none}
+.tab.active{display:block}
+.layout{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:16px;align-items:start}
+.layout>*{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel h2{margin:0 0 12px;font-size:18px}
+.panel h3{margin:16px 0 8px;font-size:15px;color:var(--accent2)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:14px;min-width:0}
+textarea{resize:vertical;min-height:56px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+button{cursor:pointer}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:600}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn.gold{background:#7a5b00;color:#ffe9a8}
+.btn.danger{background:#5c1a2e;color:#ffb3b3}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:6px 10px;font-size:13px}
+.icon-preview{display:flex;gap:12px;align-items:center;margin-top:10px}
+.icon-preview canvas{width:96px;height:96px;image-rendering:pixelated;background:#14101c;border:2px solid var(--line);border-radius:10px}
+.icon-preview .meta{font-size:13px;color:var(--muted);line-height:1.6}
+.boss-badge{display:inline-block;background:var(--gold);color:#3a2a00;font-weight:800;font-size:11px;padding:2px 8px;border-radius:12px;letter-spacing:.5px}
+.type-chip{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;color:#14101c}
+.subrow{display:grid;grid-template-columns:1fr 70px 110px 28px;gap:6px;align-items:center;margin-bottom:6px}
+.subrow.loot{grid-template-columns:1fr 90px 28px}
+.subrow.phase{grid-template-columns:70px 1fr 70px 70px 28px}
+.subrow input,.subrow select{padding:7px 8px;font-size:13px}
+.subrow .x{background:#5c1a2e;color:#ffb3b3;border:0;border-radius:6px;width:28px;height:32px;font-size:15px}
+#enemyList{display:flex;flex-direction:column;gap:8px}
+.enemy{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;min-width:0}
+.enemy.sel{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2)}
+.enemy canvas{width:48px;height:48px;image-rendering:pixelated;background:#14101c;border-radius:8px;flex:0 0 auto}
+.enemy .info{min-width:0;flex:1}
+.enemy .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enemy .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.enemy .hp{font-size:12px;color:var(--muted);white-space:nowrap}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin-bottom:10px}
+.filters input{grid-column:1 / -1}
+.stats{font-size:13px;color:var(--muted);line-height:1.7}
+.stats b{color:var(--text)}
+.bar{height:18px;background:#14101c;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--good);transition:width .25s}
+.bar.enemy>i{background:#ff6b4a}
+.bar.low>i{background:#ff6b4a}
+#battleLog{background:#14101c;border:1px solid var(--line);border-radius:10px;padding:12px;height:260px;overflow-y:auto;font-size:13px;line-height:1.7;white-space:pre-wrap}
+#battleLog .win{color:var(--good);font-weight:700}
+#battleLog .lose{color:var(--bad);font-weight:700}
+#battleLog .phase{color:var(--gold);font-weight:700}
+#battleLog .crit{color:var(--blue)}
+.battle-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fighter{text-align:center}
+.fighter canvas{width:96px;height:96px;image-rendering:pixelated;background:#14101c;border:2px solid var(--line);border-radius:10px}
+.fighter .nm{font-weight:700;margin:8px 0 4px}
+.fighter .hptext{font-size:13px;color:var(--muted);margin-top:4px}
+.attack-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.attack-btns .btn{padding:12px 8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a2233;border:1px solid var(--accent2);color:var(--text);padding:12px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:92vw}
+#toast.show{opacity:1}
+footer{padding:20px;text-align:center;color:var(--muted);font-size:13px}
+footer a{color:var(--accent2)}
+.hidden{display:none!important}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr}
+  .battle-grid{grid-template-columns:1fr}
+  header h1{font-size:22px}
+  .attack-btns{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <div>
+    <h1>⚔️ BossForge</h1>
+    <p>Editor de inimigos e chefes para jogos — crie, equilibre e batalhe</p>
+  </div>
+  <span class="ver">v1.0.0 · arquivo único · zero dependências</span>
+</header>
+<nav>
+  <button id="tabBtnBestiary" class="active">📖 Bestiário</button>
+  <button id="tabBtnBattle">⚔️ Batalha</button>
+</nav>
+<main>
+<section id="tabBestiary" class="tab active">
+  <div class="layout">
+    <div class="panel" id="editorPanel">
+      <h2 id="formTitle">Editar inimigo</h2>
+      <label>Nome</label>
+      <input type="text" id="fName" maxlength="40" placeholder="Ex.: Slime Verde">
+      <label>Descrição</label>
+      <textarea id="fDesc" maxlength="200" placeholder="Uma frase sobre o inimigo..."></textarea>
+      <div class="grid2">
+        <div><label>Tipo</label><select id="fType"></select></div>
+        <div><label>Elemento</label><select id="fElement"></select></div>
+        <div><label>Comportamento</label><select id="fBehavior"></select></div>
+        <div><label>Nível</label><input type="number" id="fLevel" min="1" max="99" value="1"></div>
+      </div>
+      <div class="icon-preview">
+        <canvas id="iconPreview" width="16" height="16"></canvas>
+        <div class="meta" id="iconMeta"></div>
+      </div>
+      <h3>Atributos</h3>
+      <div class="grid3">
+        <div><label>HP</label><input type="number" id="fHp" min="1" max="9999" value="30"></div>
+        <div><label>ATQ</label><input type="number" id="fAtk" min="0" max="999" value="6"></div>
+        <div><label>DEF</label><input type="number" id="fDef" min="0" max="999" value="2"></div>
+        <div><label>VEL</label><input type="number" id="fVel" min="1" max="99" value="4"></div>
+        <div><label>XP ao derrotar</label><input type="number" id="fXp" min="0" max="9999" value="10"></div>
+        <div><label>Ouro</label><input type="number" id="fGold" min="0" max="9999" value="5"></div>
+      </div>
+      <div class="grid2">
+        <div><label>Fraqueza</label><select id="fWeakness"></select></div>
+        <div><label>Resistência</label><select id="fResistance"></select></div>
+      </div>
+      <h3>Ataques</h3>
+      <div id="attackList"></div>
+      <button class="btn ghost small" id="btnAddAttack">＋ Adicionar ataque</button>
+      <h3>Itens que ele derruba (loot)</h3>
+      <div id="lootList"></div>
+      <button class="btn ghost small" id="btnAddLoot">＋ Adicionar loot</button>
+      <h3>Chefe</h3>
+      <label class="row" style="margin:4px 0"><input type="checkbox" id="fBoss"> <span>Este inimigo é um <b>chefe</b> (tem fases de batalha)</span></label>
+      <div id="phaseBox" class="hidden">
+        <p style="font-size:13px;color:var(--muted);margin:6px 0">Quando o HP cai abaixo do % da fase, o chefe muda de postura e fica mais forte.</p>
+        <div id="phaseList"></div>
+        <button class="btn ghost small" id="btnAddPhase">＋ Adicionar fase</button>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="btnSaveEnemy">💾 Salvar inimigo</button>
+        <button class="btn ghost" id="btnNew">＋ Novo</button>
+        <button class="btn ghost" id="btnRandom">🎲 Aleatório</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="btnDuplicate">⧉ Duplicar</button>
+        <button class="btn danger" id="btnDelete">🗑️ Excluir</button>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Bestiário — <span id="setName">Bestiário de Aurel</span></h2>
+        <div class="filters">
+          <div><label>Filtrar por tipo</label><select id="filterType"></select></div>
+          <div><label>Filtrar por elemento</label><select id="filterElement"></select></div>
+          <div><label>Buscar por nome</label><input type="text" id="searchName" placeholder="Digite o nome..."></div>
+        </div>
+        <div id="enemyList"></div>
+        <p class="stats" id="statsLine"></p>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2>💾 Conjuntos e arquivos</h2>
+        <label>Nome do conjunto</label>
+        <input type="text" id="setNameInput" maxlength="40">
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" id="btnNewSet">＋ Novo conjunto vazio</button>
+          <button class="btn ghost" id="btnLibSave">Guardar na biblioteca</button>
+        </div>
+        <label>Biblioteca</label>
+        <select id="librarySelect"></select>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" id="btnLibLoad">Carregar</button>
+          <button class="btn danger" id="btnLibDelete">Excluir da biblioteca</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn gold" id="btnExport">⬇️ Exportar JSON</button>
+          <button class="btn ghost" id="btnImport">⬆️ Importar JSON</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tabBattle" class="tab">
+  <div class="layout">
+    <div class="panel">
+      <h2>⚔️ Simulador de batalha</h2>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">A heroína <b>Lia</b> enfrenta o inimigo escolhido. Ataques com o elemento da fraqueza dele causam <b>50% a mais</b>; com o elemento da resistência, <b>metade</b>. Chefes mudam de fase quando o HP cai.</p>
+      <label>Inimigo</label>
+      <select id="battleEnemy"></select>
+      <h3>Heroína — Lia</h3>
+      <div class="grid3">
+        <div><label>HP máximo</label><input type="number" id="heroHp" min="10" max="999" value="120"></div>
+        <div><label>ATQ</label><input type="number" id="heroAtk" min="1" max="99" value="18"></div>
+        <div><label>DEF</label><input type="number" id="heroDef" min="0" max="99" value="8"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnStartBattle">▶️ Começar batalha</button>
+        <button class="btn ghost" id="btnResetBattle">↺ Reiniciar</button>
+      </div>
+      <div class="battle-grid" style="margin-top:16px">
+        <div class="fighter">
+          <canvas id="heroIcon" width="16" height="16"></canvas>
+          <div class="nm">Lia 💙</div>
+          <div class="bar" id="heroBarWrap"><i id="heroBar" style="width:100%"></i></div>
+          <div class="hptext" id="heroHpText">120 / 120 HP · 🧪 poções: 3</div>
+        </div>
+        <div class="fighter">
+          <canvas id="enemyIcon" width="16" height="16"></canvas>
+          <div class="nm" id="enemyBattleName">—</div>
+          <div class="bar enemy" id="enemyBarWrap"><i id="enemyBar" style="width:100%"></i></div>
+          <div class="hptext" id="enemyHpText">—</div>
+        </div>
+      </div>
+      <div class="attack-btns">
+        <button class="btn" id="btnAtkSword" disabled>🗡️ Espada <small>(físico)</small></button>
+        <button class="btn" id="btnAtkFire" disabled>🔥 Chama <small>(fogo)</small></button>
+        <button class="btn" id="btnAtkIce" disabled>❄️ Gelo <small>(gelo)</small></button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="btnDefend" disabled>🛡️ Defender</button>
+        <button class="btn gold" id="btnPotion" disabled>🧪 Poção (+40 HP)</button>
+      </div>
+      <p class="stats" id="battleStatus" style="margin-top:12px">Escolha um inimigo e comece a batalha.</p>
+    </div>
+    <div class="panel">
+      <h2>📜 Registro da batalha</h2>
+      <div id="battleLog">Nenhuma batalha ainda. O registro aparece aqui, turno a turno.</div>
+      <h3>Recompensa</h3>
+      <p class="stats" id="rewardLine">—</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  Parte da família Forge, junto com <a href="https://allyxzs.github.io/beatforge/">BeatForge</a> (beat maker), <a href="https://allyxzs.github.io/pixelforge/">PixelForge</a> (pixel art), <a href="https://allyxzs.github.io/paletteforge/">PaletteForge</a> (paletas), <a href="https://allyxzs.github.io/tileforge/">TileForge</a> (mapas em tiles), <a href="https://allyxzs.github.io/mapforge/">MapForge</a> (mapa-múndi), <a href="https://allyxzs.github.io/sfxforge/">SfxForge</a> (efeitos sonoros), <a href="https://allyxzs.github.io/storyforge/">StoryForge</a> (diálogos), <a href="https://allyxzs.github.io/animforge/">AnimForge</a> (animações), <a href="https://allyxzs.github.io/questforge/">QuestForge</a> (quests) e <a href="https://allyxzs.github.io/itemforge/">ItemForge</a> (itens).
+</footer>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ================= Mascote Lia (mesmo mapa 16x16 dos outros Forges, 166 px opacos) ================= */
+const LIA_COLORS = { H:"#99293f", S:"#eaa886", E:"#2f6fd0", B:"#23232b", W:"#f5f5f5" };
+const LIA_MAP = [
+  "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..","..HSSESSSSESSH..","..HSSSSSSSSSSH..","...SSSSSSSSSS...",
+  "...SSSSSSSSSS...","....HHHHHHHH....","...HHHHHHHHHH...","..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..","..HHBBBBBBBBHH..","...BBBBBBBBBB...","...WW......WW..."
+];
+function drawLiaInto(canvas){
+  const ctx=canvas.getContext("2d"); ctx.imageSmoothingEnabled=false; ctx.clearRect(0,0,16,16);
+  LIA_MAP.forEach((row,y)=>{ for(let x=0;x<16;x++){ const col=LIA_COLORS[row[x]]; if(col){ ctx.fillStyle=col; ctx.fillRect(x,y,1,1); } } });
+}
+function drawMascot(){ drawLiaInto(document.getElementById("mascot")); drawLiaInto(document.getElementById("heroIcon")); }
+
+/* ================= Tipos, elementos, comportamentos ================= */
+const TYPES = {
+  slime:     { label:"Slime",     color:"#3ddc97", light:"#a9f0c9", dark:"#1d5c3d" },
+  esqueleto: { label:"Esqueleto", color:"#e8e8e8", light:"#ffffff", dark:"#5c5c6b" },
+  morcego:   { label:"Morcego",   color:"#8a7ba8", light:"#cbb8e8", dark:"#2a2138" },
+  golem:     { label:"Golem",     color:"#b9a8c9", light:"#ffffff", dark:"#4a3a5c" },
+  dragao:    { label:"Dragão",    color:"#ff6b4a", light:"#ffb59e", dark:"#5c1a10" },
+  fantasma:  { label:"Fantasma",  color:"#d6e2ff", light:"#ffffff", dark:"#5c6b8a" },
+  aranha:    { label:"Aranha",    color:"#c792ea", light:"#ecd6ff", dark:"#3d2f5c" },
+  serpente:  { label:"Serpente",  color:"#e8a34c", light:"#ffd98a", dark:"#5c3a10" }
+};
+const ICONS = {
+  slime: [
+    "................",".....CCCCCC.....","....CCCCCCCC....","...CCCCCCCCCC...",
+    "..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","..CCDDCCCCDDCC..","..CCCCCCCCCCCC..",
+    "..CCCCCCLLCCCC..","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","...CCCCCCCCCC...",
+    "....CCCCCCCC....","................","................","................"],
+  esqueleto: [
+    ".....CCCCCC.....","....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..",
+    "..CCDDDDDDDDCC..","..CCDDDDDDDDCC..","..CCCCCCCCCCCC..","...CCCCCCCCCC...",
+    "....CCDDDDCC....","....CCDDDDCC....",".....CCCCCC.....","......CCCC......",
+    ".....CCCCCC.....","....CCCCCCCC....","................","................"],
+  morcego: [
+    "................","..CC........CC..","..CCC......CCC..","..CCCC....CCCC..",
+    "..CCCCCCCCCCCC..","...CCCCCCCCCC...","....CCCCCCCC....","....CDDCCDDC....",
+    "....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..","................",
+    "................","................","................","................"],
+  golem: [
+    "....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..",
+    "..CCDDDDDDDDCC..","..CCDDDDDDDDCC..","..CCCCCCCCCCCC..","...CCCCCCCCCC...",
+    "....CCCCCCCC....","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..",
+    "..CCCCCCCCCCCC..","................","................","................"],
+  dragao: [
+    "..CC........CC..","..CCC......CCC..","...CCCCCCCCCC...","..CCCCCCCCCCCC..",
+    "..CCDDDDDDDDCC..","..CCCCCCCCCCCC..","...CCCCCCCCCC...","....CCCCCCCC....",
+    "...CCCCCCCCCC...","..CCCCCCCCCCCC..",".CCCCCCCCCCCCCC.","CCCCCCCCCCCCCCCC",
+    "................","................","................","................"],
+  fantasma: [
+    ".....CCCCCC.....","....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..",
+    "..CCDDDDDDDDCC..","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..",
+    "..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","..CCCCCCCCCCCC..","..CC.CC..CC.CC..",
+    "................","................","................","................"],
+  aranha: [
+    "................","..CC........CC..","...CC......CC...","....CC....CC....",
+    ".....CCCCCC.....","....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..",
+    "..CCDDDDDDDDCC..","..CCCCCCCCCCCC..","...CCCCCCCCCC...","....CC....CC....",
+    "...CC......CC...","..CC........CC..","................","................"],
+  serpente: [
+    "................",".....CCCCCC.....","....CCCCCCCC....","...CCDDDDDDCC...",
+    "...CCCCCCCCCC...","....CCCCCCCC....","...CCCCCCCCCC...","..CCCCCCCCCCCC..",
+    "..CCCCCCCCCCCC..","...CCCCCCCCCC...","....CCCCCCCC....","...CCCCCCCCCC...",
+    "..CCCCCCCCCCCC..","................","................","................"]
+};
+const ELEMENTS = {
+  fogo:{ label:"Fogo", color:"#ff6b4a" }, gelo:{ label:"Gelo", color:"#2dd4ff" },
+  raio:{ label:"Raio", color:"#ffd23f" }, veneno:{ label:"Veneno", color:"#3ddc97" },
+  fisico:{ label:"Físico", color:"#b9a8c9" }, sagrado:{ label:"Sagrado", color:"#fff3a0" }
+};
+const BEHAVIORS = {
+  agressivo:{ label:"Agressivo", desc:"sempre usa o ataque mais forte" },
+  defensivo:{ label:"Defensivo", desc:"às vezes se protege e usa o ataque mais fraco" },
+  erratico:{ label:"Errático", desc:"ataca de forma imprevisível" },
+  perseguidor:{ label:"Perseguidor", desc:"persegue a heroína sem parar" },
+  patrulha:{ label:"Patrulha", desc:"anda em círculos até avistar a heroína" },
+  covarde:{ label:"Covarde", desc:"foge quando o HP fica baixo" }
+};
+const EL_NONE = "nenhum";
+
+function drawIconInto(canvas, type){
+  const t = TYPES[type] || TYPES.slime;
+  const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled=false; ctx.clearRect(0,0,16,16);
+  const map = { C:t.color, L:t.light, D:t.dark };
+  ICONS[type].forEach((row,y)=>{ for(let x=0;x<16;x++){ const col=map[row[x]]; if(col){ ctx.fillStyle=col; ctx.fillRect(x,y,1,1); } } });
+}
+function iconDataURL(type){
+  const c=document.createElement("canvas"); c.width=16; c.height=16; drawIconInto(c,type);
+  return c.toDataURL();
+}
+
+/* ================= Preset genérico (não é cânone do Lia Adventure) ================= */
+function uid(){ return "e"+Math.random().toString(36).slice(2,9); }
+function presetSet(){
+  return { name:"Bestiário de Aurel", enemies:[
+    { id:uid(), name:"Slime Verde", desc:"Uma gosma saltitante que vive nos campos. O primeiro inimigo de qualquer aventureiro.", type:"slime", element:"veneno", behavior:"erratico", level:1, hp:30, atk:6, def:2, vel:4, xp:12, gold:5, weakness:"fogo", resistance:"veneno",
+      attacks:[{name:"Salto gosmento",dmg:5,type:"fisico"},{name:"Bolha ácida",dmg:7,type:"veneno"}], loot:[{item:"Gosma verde",chance:60}], boss:false, phases:[] },
+    { id:uid(), name:"Esqueleto Errante", desc:"Um guerreiro caído que não descansa. Seus ossos rangem a cada passo.", type:"esqueleto", element:"fisico", behavior:"agressivo", level:3, hp:45, atk:10, def:4, vel:6, xp:25, gold:12, weakness:"sagrado", resistance:"fisico",
+      attacks:[{name:"Golpe de osso",dmg:8,type:"fisico"},{name:"Lançar crânio",dmg:10,type:"fisico"}], loot:[{item:"Osso antigo",chance:50},{item:"Elmo enferrujado",chance:15}], boss:false, phases:[] },
+    { id:uid(), name:"Morcego Sombrio", desc:"Voa em silêncio pelas cavernas e ataca com um grito que ecoa nas pedras.", type:"morcego", element:"veneno", behavior:"erratico", level:3, hp:35, atk:12, def:3, vel:14, xp:30, gold:8, weakness:"raio", resistance:"veneno",
+      attacks:[{name:"Mordida",dmg:9,type:"fisico"},{name:"Grito sônico",dmg:11,type:"raio"}], loot:[{item:"Asa de morcego",chance:45}], boss:false, phases:[] },
+    { id:uid(), name:"Golem de Pedra", desc:"Uma montanha que aprendeu a andar. Quase não sente dor — mas é lento.", type:"golem", element:"fisico", behavior:"defensivo", level:6, hp:120, atk:14, def:12, vel:2, xp:60, gold:30, weakness:"gelo", resistance:"fisico",
+      attacks:[{name:"Punho de pedra",dmg:14,type:"fisico"},{name:"Terremoto",dmg:18,type:"fisico"}], loot:[{item:"Núcleo de pedra",chance:35},{item:"Pedra preciosa",chance:10}], boss:false, phases:[] },
+    { id:uid(), name:"Aranha Venenosa", desc:"Tece teias entre as árvores e espera a presa com paciência de caçadora.", type:"aranha", element:"veneno", behavior:"perseguidor", level:4, hp:55, atk:13, def:5, vel:9, xp:40, gold:15, weakness:"fogo", resistance:"veneno",
+      attacks:[{name:"Mordida venenosa",dmg:10,type:"veneno"},{name:"Teia paralisante",dmg:6,type:"veneno"}], loot:[{item:"Seda de aranha",chance:55}], boss:false, phases:[] },
+    { id:uid(), name:"Dragão de Aurel", desc:"O senhor das montanhas. Seu sopro já virou cinzas a mais de uma vila — e ele só fica mais furioso quando ferido.", type:"dragao", element:"fogo", behavior:"agressivo", level:10, hp:300, atk:22, def:10, vel:8, xp:500, gold:300, weakness:"gelo", resistance:"fogo",
+      attacks:[{name:"Mordida flamejante",dmg:20,type:"fogo"},{name:"Sopro de fogo",dmg:26,type:"fogo"},{name:"Cauda esmagadora",dmg:18,type:"fisico"}],
+      loot:[{item:"Escama de dragão",chance:100},{item:"Ovo de dragão",chance:5}], boss:true,
+      phases:[{hpPct:70,name:"Asas em fúria",atkMul:1.3,defMul:1,note:"O dragão abre as asas e seus ataques ficam mais fortes."},{hpPct:40,name:"Fúria do dragão",atkMul:1.6,defMul:0.8,note:"Enfurecido, ele ataca com tudo — mas baixa a guarda."}] }
+  ]};
+}
+
+/* ================= Estado ================= */
+const LS_SETS="bossforge_sets_v1", LS_CUR="bossforge_current_v1", LS_LIB="bossforge_library_v1";
+let sets=[], current=null, selectedId=null;
+function loadState(){
+  try{ sets=JSON.parse(localStorage.getItem(LS_SETS)||"null")||[]; }catch(e){ sets=[]; }
+  if(!sets.length){ sets=[presetSet()]; }
+  const curId=localStorage.getItem(LS_CUR);
+  current=sets.find(s=>s.id===curId)||sets[0];
+  if(!current.id){ current.id=uid(); }
+  saveSets();
+  selectedId=current.enemies[0]?current.enemies[0].id:null;
+}
+function saveSets(){ localStorage.setItem(LS_SETS, JSON.stringify(sets)); localStorage.setItem(LS_CUR, current.id); }
+function save(){ saveSets(); }
+function lib(){
+  try{ return JSON.parse(localStorage.getItem(LS_LIB)||"[]"); }catch(e){ return []; }
+}
+function saveLib(l){ localStorage.setItem(LS_LIB, JSON.stringify(l)); }
+function selected(){ return current.enemies.find(e=>e.id===selectedId)||null; }
+function toast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ================= Selects ================= */
+function fillSelects(){
+  const fT=document.getElementById("fType");
+  fT.innerHTML=Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+  const fE=document.getElementById("fElement");
+  fE.innerHTML=Object.entries(ELEMENTS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+  const fB=document.getElementById("fBehavior");
+  fB.innerHTML=Object.entries(BEHAVIORS).map(([k,v])=>`<option value="${k}">${v.label} — ${v.desc}</option>`).join("");
+  const fW=document.getElementById("fWeakness"), fR=document.getElementById("fResistance");
+  const elOpts=`<option value="${EL_NONE}">Nenhuma</option>`+Object.entries(ELEMENTS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+  fW.innerHTML=elOpts; fR.innerHTML=elOpts;
+  const ft=document.getElementById("filterType");
+  ft.innerHTML=`<option value="">Todos os tipos</option>`+Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+  const fe=document.getElementById("filterElement");
+  fe.innerHTML=`<option value="">Todos os elementos</option>`+Object.entries(ELEMENTS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+}
+
+/* ================= Render: lista / formulário / stats ================= */
+function filtered(){
+  const ft=document.getElementById("filterType").value, fe=document.getElementById("filterElement").value;
+  const q=document.getElementById("searchName").value.trim().toLowerCase();
+  return current.enemies.filter(e=>
+    (!ft||e.type===ft) && (!fe||e.element===fe) && (!q||e.name.toLowerCase().includes(q)));
+}
+function renderList(){
+  const list=document.getElementById("enemyList");
+  const items=filtered();
+  if(!items.length){ list.innerHTML='<p style="color:var(--muted);font-size:14px">Nenhum inimigo encontrado. Ajuste os filtros ou crie um novo.</p>'; }
+  else list.innerHTML=items.map(e=>{
+    const t=TYPES[e.type];
+    return `<div class="enemy ${e.id===selectedId?"sel":""}" data-id="${e.id}">
+      <canvas width="16" height="16" data-icon="${e.type}"></canvas>
+      <div class="info"><div class="name">${esc(e.name)} ${e.boss?'<span class="boss-badge">CHEFE</span>':""}</div>
+      <div class="sub"><span class="type-chip" style="background:${t.color}">${t.label}</span> · ${ELEMENTS[e.element].label} · Nv ${e.level} · ${BEHAVIORS[e.behavior].label}</div></div>
+      <div class="hp">❤️ ${e.hp}<br>⚔️ ${e.atk} · 🛡️ ${e.def}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll(".enemy").forEach(el=>el.addEventListener("click",()=>{ selectedId=el.dataset.id; renderAll(); }));
+  list.querySelectorAll("canvas[data-icon]").forEach(c=>drawIconInto(c,c.dataset.icon));
+  const total=current.enemies.length, bosses=current.enemies.filter(e=>e.boss).length;
+  const avgHp=total?Math.round(current.enemies.reduce((a,e)=>a+e.hp,0)/total):0;
+  const totalXp=current.enemies.reduce((a,e)=>a+e.xp,0);
+  document.getElementById("statsLine").innerHTML=
+    `<b>${total}</b> inimigo(s) · <b>${bosses}</b> chefe(s) · HP médio <b>${avgHp}</b> · XP total do bestiário <b>${totalXp}</b>`;
+  document.getElementById("setName").textContent=current.name;
+  document.getElementById("setNameInput").value=current.name;
+}
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function renderForm(){
+  const e=selected();
+  document.getElementById("formTitle").textContent=e?("Editar: "+e.name):"Novo inimigo";
+  const g=id=>document.getElementById(id);
+  if(!e){
+    g("fName").value=""; g("fDesc").value=""; g("fType").value="slime"; g("fElement").value="veneno";
+    g("fBehavior").value="erratico"; g("fLevel").value=1; g("fHp").value=30; g("fAtk").value=6;
+    g("fDef").value=2; g("fVel").value=4; g("fXp").value=10; g("fGold").value=5;
+    g("fWeakness").value="fogo"; g("fResistance").value="veneno"; g("fBoss").checked=false;
+    renderSubLists({attacks:[{name:"Ataque",dmg:5,type:"fisico"}],loot:[],phases:[]});
+  } else {
+    g("fName").value=e.name; g("fDesc").value=e.desc||""; g("fType").value=e.type; g("fElement").value=e.element;
+    g("fBehavior").value=e.behavior; g("fLevel").value=e.level; g("fHp").value=e.hp; g("fAtk").value=e.atk;
+    g("fDef").value=e.def; g("fVel").value=e.vel; g("fXp").value=e.xp; g("fGold").value=e.gold;
+    g("fWeakness").value=e.weakness||EL_NONE; g("fResistance").value=e.resistance||EL_NONE; g("fBoss").checked=!!e.boss;
+    renderSubLists(e);
+  }
+  updateIconPreview();
+  document.getElementById("phaseBox").classList.toggle("hidden", !document.getElementById("fBoss").checked);
+}
+function updateIconPreview(){
+  const type=document.getElementById("fType").value;
+  drawIconInto(document.getElementById("iconPreview"), type);
+  const t=TYPES[type];
+  document.getElementById("iconMeta").innerHTML=
+    `<b style="color:${t.color}">${t.label}</b><br>Ícone 16×16 desenhado por código<br>Elemento: ${ELEMENTS[document.getElementById("fElement").value].label}`;
+}
+function attackTypeOpts(sel){
+  return Object.entries(ELEMENTS).map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${v.label}</option>`).join("");
+}
+function renderSubLists(e){
+  const al=document.getElementById("attackList");
+  al.innerHTML=(e.attacks||[]).map((a,i)=>`<div class="subrow">
+    <input type="text" data-a="name" data-i="${i}" value="${esc(a.name)}" maxlength="30" placeholder="Nome do ataque">
+    <input type="number" data-a="dmg" data-i="${i}" value="${a.dmg}" min="1" max="999" title="Dano base">
+    <select data-a="type" data-i="${i}">${attackTypeOpts(a.type)}</select>
+    <button class="x" data-del-attack="${i}" title="Remover ataque">×</button></div>`).join("")||'<p style="color:var(--muted);font-size:13px">Sem ataques — adicione pelo menos um.</p>';
+  const ll=document.getElementById("lootList");
+  ll.innerHTML=(e.loot||[]).map((l,i)=>`<div class="subrow loot">
+    <input type="text" data-l="item" data-i="${i}" value="${esc(l.item)}" maxlength="30" placeholder="Nome do item">
+    <input type="number" data-l="chance" data-i="${i}" value="${l.chance}" min="1" max="100" title="Chance %">
+    <button class="x" data-del-loot="${i}" title="Remover loot">×</button></div>`).join("")||'<p style="color:var(--muted);font-size:13px">Sem loot.</p>';
+  const pl=document.getElementById("phaseList");
+  pl.innerHTML=(e.phases||[]).map((p,i)=>`<div class="subrow phase">
+    <input type="number" data-p="hpPct" data-i="${i}" value="${p.hpPct}" min="1" max="99" title="HP % que ativa">
+    <input type="text" data-p="name" data-i="${i}" value="${esc(p.name)}" maxlength="30" placeholder="Nome da fase">
+    <input type="number" data-p="atkMul" data-i="${i}" value="${p.atkMul}" min="0.5" max="3" step="0.1" title="Multiplicador de ATQ">
+    <input type="number" data-p="defMul" data-i="${i}" value="${p.defMul}" min="0.5" max="3" step="0.1" title="Multiplicador de DEF">
+    <button class="x" data-del-phase="${i}" title="Remover fase">×</button></div>`).join("")||'<p style="color:var(--muted);font-size:13px">Sem fases — adicione uma fase de chefe.</p>';
+  al.querySelectorAll("[data-del-attack]").forEach(b=>b.addEventListener("click",()=>{ const en=formDraft(); en.attacks.splice(+b.dataset.delAttack,1); renderSubLists(en); }));
+  ll.querySelectorAll("[data-del-loot]").forEach(b=>b.addEventListener("click",()=>{ const en=formDraft(); en.loot.splice(+b.dataset.delLoot,1); renderSubLists(en); }));
+  pl.querySelectorAll("[data-del-phase]").forEach(b=>b.addEventListener("click",()=>{ const en=formDraft(); en.phases.splice(+b.dataset.delPhase,1); renderSubLists(en); }));
+}
+function formDraft(){
+  const g=id=>document.getElementById(id).value;
+  const attacks=[...document.querySelectorAll("#attackList [data-a]")].reduce((arr,el)=>{
+    const i=+el.dataset.i; arr[i]=arr[i]||{name:"Ataque",dmg:5,type:"fisico"};
+    const k=el.dataset.a; arr[i][k]=k==="dmg"?Math.max(1,+el.value||1):el.value; return arr;
+  },[]).filter(Boolean);
+  const loot=[...document.querySelectorAll("#lootList [data-l]")].reduce((arr,el)=>{
+    const i=+el.dataset.i; arr[i]=arr[i]||{item:"Item",chance:50};
+    const k=el.dataset.l; arr[i][k]=k==="chance"?Math.min(100,Math.max(1,+el.value||1)):el.value; return arr;
+  },[]).filter(Boolean);
+  const phases=[...document.querySelectorAll("#phaseList [data-p]")].reduce((arr,el)=>{
+    const i=+el.dataset.i; arr[i]=arr[i]||{hpPct:50,name:"Fase",atkMul:1.3,defMul:1,note:""};
+    const k=el.dataset.p; arr[i][k]=(k==="name")?el.value:parseFloat(el.value)||1; return arr;
+  },[]).filter(Boolean);
+  return {
+    name:g("fName").trim()||"Inimigo sem nome", desc:g("fDesc").trim(),
+    type:g("fType"), element:g("fElement"), behavior:g("fBehavior"),
+    level:Math.min(99,Math.max(1,+g("fLevel")||1)),
+    hp:Math.min(9999,Math.max(1,+g("fHp")||1)),
+    atk:Math.min(999,Math.max(0,+g("fAtk")||0)),
+    def:Math.min(999,Math.max(0,+g("fDef")||0)),
+    vel:Math.min(99,Math.max(1,+g("fVel")||1)),
+    xp:Math.min(9999,Math.max(0,+g("fXp")||0)),
+    gold:Math.min(9999,Math.max(0,+g("fGold")||0)),
+    weakness:g("fWeakness"), resistance:g("fResistance"),
+    attacks:attacks.length?attacks:[{name:"Ataque",dmg:5,type:"fisico"}],
+    loot, boss:document.getElementById("fBoss").checked,
+    phases:document.getElementById("fBoss").checked?phases:[]
+  };
+}
+function renderAll(){ renderList(); renderForm(); renderLibrary(); renderBattleSelect(); }
+
+/* ================= CRUD ================= */
+function saveEnemy(){
+  const d=formDraft();
+  let e=selected();
+  if(e){ Object.assign(e,d); }
+  else { e={id:uid(),...d}; current.enemies.push(e); selectedId=e.id; }
+  save(); renderAll();
+  toast("Inimigo salvo: "+e.name);
+}
+function newEnemy(){
+  selectedId=null; renderForm();
+  document.getElementById("fName").focus();
+}
+function randomEnemy(){
+  const types=Object.keys(TYPES), els=Object.keys(ELEMENTS), behs=Object.keys(BEHAVIORS);
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const type=pick(types), el=pick(els);
+  const names={slime:["Slime","Gosma","Bolha"],esqueleto:["Esqueleto","Ossada","Caveira"],morcego:["Morcego","Vampiro","Noctívago"],golem:["Golem","Rocha","Colosso"],dragao:["Dragão","Wyrm","Draco"],fantasma:["Fantasma","Espírito","Alma"],aranha:["Aranha","Tecelã","Aracnídeo"],serpente:["Serpente","Víbora","Naja"]};
+  const adjs=["Verde","Sombrio","Antigo","Furioso","Venenoso","de Aurel","das Trevas","Errante","de Pedra","Noturno"];
+  const e={ id:uid(), name:pick(names[type])+" "+pick(adjs), desc:"Um inimigo gerado ao acaso no bestiário.",
+    type, element:el, behavior:pick(behs), level:1+Math.floor(Math.random()*8),
+    hp:20+Math.floor(Math.random()*120), atk:4+Math.floor(Math.random()*16),
+    def:Math.floor(Math.random()*10), vel:2+Math.floor(Math.random()*12),
+    xp:10+Math.floor(Math.random()*80), gold:Math.floor(Math.random()*40),
+    weakness:pick(els), resistance:pick(els),
+    attacks:[{name:"Ataque selvagem",dmg:5+Math.floor(Math.random()*10),type:pick(els)}],
+    loot:[{item:"Fragmento misterioso",chance:40}], boss:Math.random()<0.15,
+    phases:[{hpPct:50,name:"Fúria",atkMul:1.4,defMul:1,note:""}] };
+  if(!e.boss) e.phases=[];
+  current.enemies.push(e); selectedId=e.id; save(); renderAll();
+  toast("Inimigo aleatório criado: "+e.name);
+}
+function duplicateEnemy(){
+  const e=selected(); if(!e){ toast("Selecione um inimigo primeiro."); return; }
+  const c=JSON.parse(JSON.stringify(e)); c.id=uid(); c.name=e.name+" (cópia)";
+  current.enemies.push(c); selectedId=c.id; save(); renderAll();
+  toast("Duplicado: "+c.name);
+}
+function deleteEnemy(){
+  const e=selected(); if(!e){ toast("Selecione um inimigo primeiro."); return; }
+  if(!confirm("Excluir "+e.name+" do bestiário?")) return;
+  current.enemies=current.enemies.filter(x=>x.id!==e.id);
+  selectedId=current.enemies[0]?current.enemies[0].id:null;
+  save(); renderAll(); toast("Inimigo excluído.");
+}
+
+/* ================= Biblioteca e conjuntos ================= */
+function renderLibrary(){
+  const l=lib();
+  const sel=document.getElementById("librarySelect");
+  sel.innerHTML=l.length?l.map((s,i)=>`<option value="${i}">${esc(s.name)} (${s.enemies.length} inimigos)</option>`).join(""):'<option value="">— biblioteca vazia —</option>';
+}
+function newSet(){
+  const s={id:uid(),name:"Novo bestiário",enemies:[]};
+  sets.push(s); current=s; selectedId=null; save(); renderAll();
+  toast("Novo conjunto criado.");
+}
+function libSave(){
+  const l=lib();
+  const copy=JSON.parse(JSON.stringify(current));
+  const idx=l.findIndex(s=>s.name===copy.name);
+  if(idx>=0) l[idx]=copy; else l.push(copy);
+  saveLib(l); renderLibrary(); toast("Conjunto guardado na biblioteca: "+copy.name);
+}
+function libLoad(){
+  const l=lib(), i=+document.getElementById("librarySelect").value;
+  if(!l.length||isNaN(i)){ toast("Nada para carregar."); return; }
+  const copy=JSON.parse(JSON.stringify(l[i])); copy.id=uid();
+  sets.push(copy); current=copy; selectedId=copy.enemies[0]?copy.enemies[0].id:null;
+  save(); renderAll(); toast("Conjunto carregado: "+copy.name);
+}
+function libDelete(){
+  const l=lib(), i=+document.getElementById("librarySelect").value;
+  if(!l.length||isNaN(i)){ toast("Nada para excluir."); return; }
+  const name=l[i].name; l.splice(i,1); saveLib(l); renderLibrary();
+  toast("Removido da biblioteca: "+name);
+}
+
+/* ================= JSON export/import ================= */
+function exportJSON(){
+  const data={app:"bossforge",version:1,name:current.name,enemies:current.enemies};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="bossforge-"+current.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  toast("JSON exportado.");
+}
+function validateImport(data){
+  if(!data||typeof data!=="object"||Array.isArray(data)) return "O arquivo não é um objeto JSON válido.";
+  if(data.app!=="bossforge") return "Este JSON não é do BossForge (app: "+(data.app||"ausente")+").";
+  if(!Array.isArray(data.enemies)) return "O JSON não tem uma lista de inimigos.";
+  for(const e of data.enemies){
+    if(!e||typeof e!=="object") return "Um inimigo do arquivo está inválido.";
+    if(!e.name||!TYPES[e.type]||!ELEMENTS[e.element]) return "Um inimigo do arquivo está incompleto (nome, tipo ou elemento inválido).";
+    if(!Array.isArray(e.attacks)||!e.attacks.length) return "O inimigo "+e.name+" não tem ataques.";
+  }
+  return null;
+}
+function importJSON(file){
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let data;
+    try{ data=JSON.parse(reader.result); }
+    catch(e){ toast("Arquivo inválido: não é JSON."); return; }
+    const err=validateImport(data);
+    if(err){ toast(err); return; }
+    const s={id:uid(),name:data.name||"Bestiário importado",
+      enemies:data.enemies.map(e=>({...e,id:uid()}))};
+    sets.push(s); current=s; selectedId=s.enemies[0]?s.enemies[0].id:null;
+    save(); renderAll(); toast("Importado: "+s.name+" ("+s.enemies.length+" inimigos).");
+  };
+  reader.readAsText(file);
+}
+
+/* ================= Batalha ================= */
+let battle=null;
+function renderBattleSelect(){
+  const sel=document.getElementById("battleEnemy");
+  const cur=sel.value;
+  sel.innerHTML=current.enemies.map(e=>`<option value="${e.id}">${esc(e.name)} ${e.boss?"👑":""} — Nv ${e.level} · HP ${e.hp}</option>`).join("")||'<option value="">— sem inimigos —</option>';
+  if(current.enemies.some(e=>e.id===cur)) sel.value=cur;
+  updateBattleEnemyIcon();
+}
+function updateBattleEnemyIcon(){
+  const e=current.enemies.find(x=>x.id===document.getElementById("battleEnemy").value);
+  document.getElementById("enemyBattleName").textContent=e?e.name+(e.boss?" 👑 CHEFE":""):"—";
+  if(e) drawIconInto(document.getElementById("enemyIcon"), e.type);
+  document.getElementById("enemyHpText").textContent=e?(`${e.hp} / ${e.hp} HP · ATQ ${e.atk} · DEF ${e.def} · ${ELEMENTS[e.element].label}`):"—";
+  document.getElementById("enemyBar").style.width="100%";
+}
+function battleButtons(on){
+  ["btnAtkSword","btnAtkFire","btnAtkIce","btnDefend","btnPotion"].forEach(id=>document.getElementById(id).disabled=!on);
+  document.getElementById("btnStartBattle").disabled=on;
+}
+function log(msg, cls){
+  const l=document.getElementById("battleLog");
+  if(l.dataset.fresh!=="1"){ l.textContent=""; l.dataset.fresh="1"; }
+  const d=document.createElement("div"); if(cls) d.className=cls; d.textContent=msg;
+  l.appendChild(d); l.scrollTop=l.scrollHeight;
+}
+function updateBars(){
+  const hPct=Math.max(0,battle.heroHp/battle.heroMax*100);
+  const ePct=Math.max(0,battle.enemyHp/battle.enemyMax*100);
+  document.getElementById("heroBar").style.width=hPct+"%";
+  document.getElementById("enemyBar").style.width=ePct+"%";
+  document.getElementById("heroBarWrap").classList.toggle("low", hPct<30);
+  document.getElementById("enemyBarWrap").classList.toggle("low", ePct<30);
+  document.getElementById("heroHpText").textContent=`${battle.heroHp} / ${battle.heroMax} HP · 🧪 poções: ${battle.potions}`;
+  document.getElementById("enemyHpText").textContent=`${battle.enemyHp} / ${battle.enemyMax} HP · ATQ ${battle.effAtk} · DEF ${battle.effDef} · ${ELEMENTS[battle.enemy.element].label}${battle.phaseName?" · fase: "+battle.phaseName:""}`;
+  document.getElementById("btnPotion").disabled=battle.over||battle.potions<=0;
+}
+function startBattle(){
+  const e=current.enemies.find(x=>x.id===document.getElementById("battleEnemy").value);
+  if(!e){ toast("Escolha um inimigo primeiro."); return; }
+  const heroMax=Math.min(999,Math.max(10,+document.getElementById("heroHp").value||120));
+  battle={ enemy:JSON.parse(JSON.stringify(e)), enemyHp:e.hp, enemyMax:e.hp,
+    heroHp:heroMax, heroMax, heroAtk:Math.min(99,Math.max(1,+document.getElementById("heroAtk").value||18)),
+    heroDef:Math.min(99,Math.max(0,+document.getElementById("heroDef").value||8)),
+    potions:3, defending:false, enemyGuard:false, phaseIdx:-1, phaseName:"",
+    effAtk:e.atk, effDef:e.def, over:false, turn:1,
+    xpEarned:0, goldEarned:0 };
+  document.getElementById("battleLog").dataset.fresh="1";
+  document.getElementById("battleLog").textContent="";
+  document.getElementById("rewardLine").textContent="—";
+  document.getElementById("enemyBattleName").textContent=e.name+(e.boss?" 👑 CHEFE":"");
+  drawIconInto(document.getElementById("enemyIcon"), e.type);
+  log(`⚔️ A batalha começou! Lia enfrenta ${e.name} (Nv ${e.level}).`);
+  if(e.boss) log(`👑 ${e.name} é um CHEFE — cuidado com as fases!`, "phase");
+  log(`Fraqueza dele: ${ELEMENTS[e.weakness].label} · Resistência: ${ELEMENTS[e.resistance].label}.`);
+  battleButtons(true); updateBars();
+  document.getElementById("battleStatus").textContent="Sua vez — escolha um ataque!";
+}
+function effMult(type, enemy){
+  if(type===enemy.weakness) return 1.5;
+  if(type===enemy.resistance) return 0.5;
+  return 1;
+}
+function heroAttack(type){
+  if(!battle||battle.over||battle.busy) return;
+  battle.busy=true;
+  const labels={fisico:"Espada",fogo:"Chama",gelo:"Gelo"};
+  let dmg=Math.max(1, Math.round((battle.heroAtk - battle.effDef) * effMult(type, battle.enemy)));
+  if(battle.enemyGuard){ dmg=Math.max(1, Math.round(dmg/2)); battle.enemyGuard=false; }
+  battle.enemyHp=Math.max(0, battle.enemyHp-dmg);
+  const mult=effMult(type, battle.enemy);
+  log(`Turno ${battle.turn} — Lia usa ${labels[type]} e causa ${dmg} de dano.${mult>1?" Super efetivo! ✨":mult<1?" Não é muito efetivo...":""}`, mult>1?"crit":"");
+  checkPhase();
+  updateBars();
+  if(battle.enemyHp<=0){ endBattle(true); return; }
+  document.getElementById("battleStatus").textContent="Vez do inimigo...";
+  setTimeout(enemyTurn, 450);
+}
+function checkPhase(){
+  if(!battle.enemy.boss) return;
+  const pct=battle.enemyHp/battle.enemyMax*100;
+  const phases=[...battle.enemy.phases].sort((a,b)=>b.hpPct-a.hpPct);
+  for(let i=0;i<phases.length;i++){
+    if(pct<=phases[i].hpPct && battle.phaseIdx<i){
+      battle.phaseIdx=i; const p=phases[i];
+      battle.phaseName=p.name;
+      battle.effAtk=Math.round(battle.enemy.atk*p.atkMul);
+      battle.effDef=Math.round(battle.enemy.def*p.defMul);
+      log(`👑 FASE ${i+1}: ${p.name}! ${p.note||"O chefe fica mais forte."} (ATQ ${battle.effAtk}, DEF ${battle.effDef})`, "phase");
+      return;
+    }
+  }
+}
+function enemyTurn(){
+  if(!battle||battle.over) return;
+  battle.busy=false;
+  const e=battle.enemy;
+  let atk;
+  if(e.behavior==="agressivo") atk=e.attacks.reduce((a,b)=>b.dmg>a.dmg?b:a);
+  else if(e.behavior==="defensivo" && Math.random()<0.4){
+    battle.enemyGuard=true;
+    log(`${e.name} se protege atrás de uma guarda! (seu próximo ataque causa metade do dano)`);
+    battle.turn++; document.getElementById("battleStatus").textContent="Sua vez — escolha um ataque!"; return;
+  }
+  else if(e.behavior==="covarde" && battle.enemyHp/battle.enemyMax<0.25){
+    log(`${e.name} tenta fugir... mas não há escapatória!`);
+    atk=e.attacks[Math.floor(Math.random()*e.attacks.length)];
+  }
+  else atk=e.attacks[Math.floor(Math.random()*e.attacks.length)];
+  let dmg=Math.max(1, Math.round((atk.dmg + battle.effAtk*0.5 - battle.heroDef) * (0.9+Math.random()*0.2)));
+  if(battle.defending){ dmg=Math.max(1, Math.round(dmg/2)); battle.defending=false; log(`🛡️ Lia defendeu! O golpe foi reduzido para ${dmg}.`); }
+  battle.heroHp=Math.max(0, battle.heroHp-dmg);
+  log(`${e.name} usa ${atk.name} (${ELEMENTS[atk.type].label}) e causa ${dmg} de dano em Lia.`);
+  battle.turn++; updateBars();
+  if(battle.heroHp<=0){ endBattle(false); return; }
+  document.getElementById("battleStatus").textContent="Sua vez — escolha um ataque!";
+}
+function defend(){
+  if(!battle||battle.over||battle.busy) return;
+  battle.busy=true;
+  battle.defending=true;
+  log("🛡️ Lia assume postura de defesa.");
+  document.getElementById("battleStatus").textContent="Vez do inimigo...";
+  setTimeout(enemyTurn, 450);
+}
+function potion(){
+  if(!battle||battle.over||battle.busy||battle.potions<=0) return;
+  battle.busy=true;
+  battle.potions--;
+  battle.heroHp=Math.min(battle.heroMax, battle.heroHp+40);
+  log(`🧪 Lia bebe uma poção e recupera 40 HP. (${battle.potions} restantes)`);
+  updateBars();
+  document.getElementById("battleStatus").textContent="Vez do inimigo...";
+  setTimeout(enemyTurn, 450);
+}
+function endBattle(win){
+  battle.over=true; battle.busy=false; battleButtons(false);
+  document.getElementById("btnStartBattle").disabled=false;
+  if(win){
+    battle.xpEarned=battle.enemy.xp; battle.goldEarned=battle.enemy.gold;
+    log(`🏆 VITÓRIA! ${battle.enemy.name} foi derrotado!`, "win");
+    log(`Recompensa: +${battle.xpEarned} XP e +${battle.goldEarned} de ouro.`, "win");
+    document.getElementById("rewardLine").textContent=`🏆 +${battle.xpEarned} XP · 🪙 +${battle.goldEarned} ouro — loot possível: ${battle.enemy.loot.map(l=>l.item+" ("+l.chance+"%)").join(", ")||"nenhum"}`;
+    document.getElementById("battleStatus").textContent="Vitória! Escolha outro inimigo ou reinicie a batalha.";
+  } else {
+    log(`💀 DERROTA... Lia caiu diante de ${battle.enemy.name}.`, "lose");
+    document.getElementById("battleStatus").textContent="Derrota. Ajuste os atributos da Lia ou escolha outro inimigo e tente de novo.";
+  }
+  updateBars();
+}
+function resetBattle(){
+  battle=null; battleButtons(false);
+  document.getElementById("btnStartBattle").disabled=false;
+  document.getElementById("battleLog").textContent="Nenhuma batalha ainda. O registro aparece aqui, turno a turno.";
+  document.getElementById("battleLog").dataset.fresh="0";
+  document.getElementById("rewardLine").textContent="—";
+  document.getElementById("battleStatus").textContent="Escolha um inimigo e comece a batalha.";
+  const heroMax=Math.min(999,Math.max(10,+document.getElementById("heroHp").value||120));
+  document.getElementById("heroBar").style.width="100%";
+  document.getElementById("heroHpText").textContent=heroMax+" / "+heroMax+" HP · 🧪 poções: 3";
+  updateBattleEnemyIcon();
+}
+
+/* ================= Abas e eventos ================= */
+function showTab(which){
+  document.getElementById("tabBestiary").classList.toggle("active", which==="bestiary");
+  document.getElementById("tabBattle").classList.toggle("active", which==="battle");
+  document.getElementById("tabBtnBestiary").classList.toggle("active", which==="bestiary");
+  document.getElementById("tabBtnBattle").classList.toggle("active", which==="battle");
+}
+function init(){
+  drawMascot();
+  fillSelects();
+  loadState();
+  renderAll();
+  document.getElementById("tabBtnBestiary").addEventListener("click",()=>showTab("bestiary"));
+  document.getElementById("tabBtnBattle").addEventListener("click",()=>showTab("battle"));
+  document.getElementById("fType").addEventListener("change",updateIconPreview);
+  document.getElementById("fElement").addEventListener("change",updateIconPreview);
+  document.getElementById("fBoss").addEventListener("change",e=>document.getElementById("phaseBox").classList.toggle("hidden",!e.target.checked));
+  document.getElementById("filterType").addEventListener("change",renderList);
+  document.getElementById("filterElement").addEventListener("change",renderList);
+  document.getElementById("searchName").addEventListener("input",renderList);
+  document.getElementById("btnSaveEnemy").addEventListener("click",saveEnemy);
+  document.getElementById("btnNew").addEventListener("click",newEnemy);
+  document.getElementById("btnRandom").addEventListener("click",randomEnemy);
+  document.getElementById("btnDuplicate").addEventListener("click",duplicateEnemy);
+  document.getElementById("btnDelete").addEventListener("click",deleteEnemy);
+  document.getElementById("btnAddAttack").addEventListener("click",()=>{ const en=formDraft(); en.attacks.push({name:"Novo ataque",dmg:5,type:"fisico"}); renderSubLists(en); });
+  document.getElementById("btnAddLoot").addEventListener("click",()=>{ const en=formDraft(); en.loot.push({item:"Novo item",chance:50}); renderSubLists(en); });
+  document.getElementById("btnAddPhase").addEventListener("click",()=>{ const en=formDraft(); en.phases.push({hpPct:50,name:"Nova fase",atkMul:1.3,defMul:1,note:""}); renderSubLists(en); });
+  document.getElementById("setNameInput").addEventListener("change",e=>{ current.name=e.target.value.trim()||"Bestiário sem nome"; save(); renderList(); });
+  document.getElementById("btnNewSet").addEventListener("click",newSet);
+  document.getElementById("btnLibSave").addEventListener("click",libSave);
+  document.getElementById("btnLibLoad").addEventListener("click",libLoad);
+  document.getElementById("btnLibDelete").addEventListener("click",libDelete);
+  document.getElementById("btnExport").addEventListener("click",exportJSON);
+  document.getElementById("btnImport").addEventListener("click",()=>document.getElementById("importFile").click());
+  document.getElementById("importFile").addEventListener("change",e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); e.target.value=""; });
+  document.getElementById("battleEnemy").addEventListener("change",()=>{ resetBattle(); updateBattleEnemyIcon(); });
+  document.getElementById("btnStartBattle").addEventListener("click",startBattle);
+  document.getElementById("btnResetBattle").addEventListener("click",resetBattle);
+  document.getElementById("btnAtkSword").addEventListener("click",()=>heroAttack("fisico"));
+  document.getElementById("btnAtkFire").addEventListener("click",()=>heroAttack("fogo"));
+  document.getElementById("btnAtkIce").addEventListener("click",()=>heroAttack("gelo"));
+  document.getElementById("btnDefend").addEventListener("click",defend);
+  document.getElementById("btnPotion").addEventListener("click",potion);
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
